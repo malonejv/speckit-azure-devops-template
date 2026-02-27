@@ -1,0 +1,107 @@
+{
+  // See https://go.microsoft.com/fwlink/?LinkId=733558
+  // for the documentation about the tasks.json format
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Initialize Template",
+      "type": "shell",
+      "command": "${workspaceFolder}/initialize-template.ps1",
+      "windows": {
+        "command": "powershell",
+        "args": [
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          "${workspaceFolder}/initialize-template.ps1"
+        ]
+      },
+      "linux": {
+        "command": "${workspaceFolder}/initialize-template.sh"
+      },
+      "osx": {
+        "command": "${workspaceFolder}/initialize-template.sh"
+      },
+      "problemMatcher": [],
+      "group": "none",
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": true,
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "Install Git Hooks",
+      "type": "shell",
+      "command": "${workspaceFolder}/.githooks/install-hooks.ps1",
+      "windows": {
+        "command": "powershell",
+        "args": [
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          "${workspaceFolder}/.githooks/install-hooks.ps1"
+        ]
+      },
+      "linux": {
+        "command": "${workspaceFolder}/.githooks/install-hooks.sh"
+      },
+      "osx": {
+        "command": "${workspaceFolder}/.githooks/install-hooks.sh"
+      },
+      "problemMatcher": [],
+      "group": "none",
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": true,
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "Sync Specs to Azure DevOps",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/build/scripts/Sync-SpecsToAzureDevOps.ps1",
+        "-Organization",
+        "<your-org>",
+        "-Project",
+        "<YourProject>",
+        "-PAT",
+        "${input:azureDevOpsPAT}",
+        "-Verbose"
+      ],
+      "problemMatcher": [],
+      "group": "none",
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": true,
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "Validate Specs",
+      "type": "shell",
+      "command": "echo",
+      "args": [
+        "Spec validation not yet implemented. Add your validation script here."
+      ],
+      "problemMatcher": [],
+      "group": "test"
+    }
+  ],
+  "inputs": [
+    {
+      "id": "azureDevOpsPAT",
+      "type": "promptString",
+      "description": "Enter your Azure DevOps Personal Access Token",
+      "password": true
+    }
+  ]
+}

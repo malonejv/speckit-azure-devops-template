@@ -1,0 +1,36 @@
+{
+  // Recommended extensions for this workspace
+  "recommendations": [
+    // Git
+    "eamodio.gitlens",
+    "github.vscode-pull-request-github",
+
+    // Markdown
+    "yzhang.markdown-all-in-one",
+    "davidanson.vscode-markdownlint",
+
+    // YAML
+    "redhat.vscode-yaml",
+
+    // PowerShell
+    "ms-vscode.powershell",
+
+    // C# (if using .NET)
+    "ms-dotnettools.csharp",
+    "ms-dotnettools.csdevkit",
+
+    // EditorConfig
+    "editorconfig.editorconfig",
+
+    // Code quality
+    "streetsidesoftware.code-spell-checker",
+
+    // Utilities
+    "christian-kohler.path-intellisense",
+    "wayou.vscode-todo-highlight",
+    "gruntfuggly.todo-tree"
+  ],
+
+  // Extensions to not recommend
+  "unwantedRecommendations": []
+}

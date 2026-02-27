@@ -1,0 +1,75 @@
+#!/bin/sh
+#
+# Git Commit Message Hook
+#
+# Validates commit messages follow Conventional Commits format:
+# <type>(<scope>): <subject>
+#
+# Examples:
+#   feat: add user authentication
+#   fix(api): resolve timeout issue
+#   chore(spec): update feature 001 specification
+#
+
+# Colors for output
+RED='\033[0;31m'
+YELLOW='\033[1;33m'
+GREEN='\033[0;32m'
+NC='\033[0m' # No Color
+
+COMMIT_MSG_FILE=$1
+COMMIT_MSG=$(cat "$COMMIT_MSG_FILE")
+
+# Skip validation for merge commits
+if echo "$COMMIT_MSG" | grep -qE "^Merge "; then
+    exit 0
+fi
+
+# Skip validation for revert commits
+if echo "$COMMIT_MSG" | grep -qE "^Revert "; then
+    exit 0
+fi
+
+# Conventional Commits pattern
+# Format: <type>(<optional scope>): <subject>
+PATTERN="^(feat|fix|docs|style|refactor|perf|test|build|ci|chore)(\([a-z0-9\-]+\))?: .{1,100}"
+
+if ! echo "$COMMIT_MSG" | grep -qE "$PATTERN"; then
+    echo "${RED}✗ Invalid commit message format${NC}"
+    echo ""
+    echo "Commit message must follow Conventional Commits format:"
+    echo "  <type>(<scope>): <subject>"
+    echo ""
+    echo "Types:"
+    echo "  feat     - New feature"
+    echo "  fix      - Bug fix"
+    echo "  docs     - Documentation changes"
+    echo "  style    - Code style changes (formatting, etc.)"
+    echo "  refactor - Code refactoring"
+    echo "  perf     - Performance improvements"
+    echo "  test     - Adding or updating tests"
+    echo "  build    - Build system changes"
+    echo "  ci       - CI/CD changes"
+    echo "  chore    - Other changes (configs, tooling, etc.)"
+    echo ""
+    echo "Scopes (optional):"
+    echo "  spec     - Specification changes"
+    echo "  plan     - Plan changes"
+    echo "  tasks    - Task changes"
+    echo "  api      - API changes"
+    echo "  ui       - UI changes"
+    echo ""
+    echo "Examples:"
+    echo "  ${GREEN}feat: add user authentication${NC}"
+    echo "  ${GREEN}fix(api): resolve timeout issue${NC}"
+    echo "  ${GREEN}chore(spec): update feature 001${NC}"
+    echo "  ${GREEN}docs: update README with setup instructions${NC}"
+    echo ""
+    echo "Your message:"
+    echo "  ${YELLOW}$COMMIT_MSG${NC}"
+    echo ""
+    exit 1
+fi
+
+echo "${GREEN}✓ Commit message format is valid${NC}"
+exit 0

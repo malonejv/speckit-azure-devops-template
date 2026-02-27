@@ -1,0 +1,102 @@
+# GitHub Actions Workflow: Cleanup Duplicate Work Items
+# Manual execution only - requires explicit confirmation to delete
+
+name: Cleanup Duplicate Work Items
+
+on:
+  # Manual trigger only
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'Action to perform'
+        required: true
+        type: choice
+        options:
+          - 'Preview Only (Dry Run)'
+          - 'DELETE Duplicates (PERMANENT)'
+        default: 'Preview Only (Dry Run)'
+      tag_pattern:
+        description: 'Tag pattern to search (e.g., spec:* or spec:001-*)'
+        required: false
+        default: 'spec:*'
+        type: string
+
+jobs:
+  cleanup-duplicates:
+    name: Cleanup Duplicate Work Items
+    runs-on: windows-latest
+
+    steps:
+      # Checkout repository
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Show configuration
+      - name: Show configuration
+        shell: powershell
+        run: |
+          Write-Host "=== Cleanup Configuration ===" -ForegroundColor Cyan
+          Write-Host "Organization: your-org"
+          Write-Host "Project: YourProject"
+          Write-Host "Tag Pattern: ${{ github.event.inputs.tag_pattern }}"
+          Write-Host "Action: ${{ github.event.inputs.action }}"
+          Write-Host ""
+
+          if ("${{ github.event.inputs.action }}" -eq "DELETE Duplicates (PERMANENT)") {
+            Write-Host "WARNING: This will PERMANENTLY DELETE duplicate work items!" -ForegroundColor Red
+            Write-Host "Only the NEWEST work item with each tag will be kept." -ForegroundColor Red
+          } else {
+            Write-Host "Preview mode: No work items will be deleted" -ForegroundColor Yellow
+          }
+          Write-Host ""
+
+      # Execute cleanup script
+      - name: Find and cleanup duplicates
+        shell: powershell
+        run: |
+          $isDryRun = "${{ github.event.inputs.action }}" -ne "DELETE Duplicates (PERMANENT)"
+
+          Write-Host "=== Starting Cleanup Process ===" -ForegroundColor Cyan
+          Write-Host "Dry Run: $isDryRun"
+          Write-Host ""
+
+          # TODO: Replace with your Azure DevOps organization and project
+          & .\build\scripts\Cleanup-DuplicateWorkItems.ps1 `
+            -Organization "your-org" `
+            -Project "YourProject" `
+            -PAT "$env:AZURE_DEVOPS_PAT" `
+            -TagPattern "${{ github.event.inputs.tag_pattern }}" `
+            -DryRun $isDryRun
+
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "Cleanup failed with exit code: $LASTEXITCODE" -ForegroundColor Red
+            exit $LASTEXITCODE
+          }
+
+          Write-Host ""
+          Write-Host "=== Cleanup Process Completed ===" -ForegroundColor Green
+        env:
+          AZURE_DEVOPS_PAT: ${{ secrets.AZURE_DEVOPS_PAT }}
+
+      # Summary
+      - name: Show summary
+        if: always()
+        shell: powershell
+        run: |
+          Write-Host ""
+          Write-Host "=== Summary ===" -ForegroundColor Cyan
+
+          if ("${{ github.event.inputs.action }}" -eq "DELETE Duplicates (PERMANENT)") {
+            Write-Host "SUCCESS: Duplicate work items have been deleted" -ForegroundColor Green
+            Write-Host ""
+            Write-Host "Next steps:" -ForegroundColor Yellow
+            Write-Host "1. Verify cleanup at: https://dev.azure.com/your-org/YourProject/_workitems"
+            Write-Host "2. Run sync workflow to confirm updates work correctly"
+          } else {
+            Write-Host "PREVIEW: This was a preview - no work items were deleted" -ForegroundColor Yellow
+            Write-Host ""
+            Write-Host "Next steps:" -ForegroundColor Yellow
+            Write-Host "1. Review the duplicate work items listed above"
+            Write-Host "2. If you want to delete them, run this workflow again"
+            Write-Host "3. Select DELETE Duplicates (PERMANENT) from the Action dropdown"
+          }

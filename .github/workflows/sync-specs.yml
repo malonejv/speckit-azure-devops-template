@@ -1,0 +1,105 @@
+# GitHub Actions Workflow: Sync Specs to Azure DevOps
+# Triggers when specs, plans, or tasks are modified in main/master branch
+
+name: Sync Specs to Azure DevOps
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - 'specs/**/*.md'
+      - '!specs/**/checklists/**'
+      - 'build/scripts/Sync-SpecsToAzureDevOps.ps1'  # Also trigger when sync script is updated
+
+  # Allow manual triggering for testing
+  workflow_dispatch:
+
+jobs:
+  sync-specs:
+    name: Sync Speckit Artifacts to Azure DevOps
+    runs-on: windows-latest
+
+    steps:
+      # Checkout repository
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2  # Need at least 2 commits for diff
+
+      # Verify environment and variables
+      - name: Verify pipeline environment
+        shell: powershell
+        run: |
+          Write-Host "=== GitHub Actions Environment ===" -ForegroundColor Cyan
+          Write-Host "Repository: ${{ github.repository }}"
+          Write-Host "Branch: ${{ github.ref_name }}"
+          Write-Host "Commit: ${{ github.sha }}"
+          Write-Host "PAT configured: $($null -ne $env:AZURE_DEVOPS_PAT)"
+          Write-Host "Working Directory: $PWD"
+          Write-Host ""
+          Write-Host "=== Repository Structure ===" -ForegroundColor Cyan
+          Get-ChildItem -Path "." -Directory | Select-Object Name
+          Write-Host ""
+          if (Test-Path "specs") {
+            Write-Host "Specs directory found:" -ForegroundColor Green
+            Get-ChildItem -Path "specs" -Directory | Select-Object Name
+          } else {
+            Write-Host "ERROR: specs directory not found!" -ForegroundColor Red
+            exit 1
+          }
+        env:
+          AZURE_DEVOPS_PAT: ${{ secrets.AZURE_DEVOPS_PAT }}
+
+      # Display changed files for debugging
+      - name: List changed spec files
+        shell: powershell
+        run: |
+          Write-Host "=== Changed Files ===" -ForegroundColor Cyan
+          $changedFiles = git diff --name-only HEAD~1 HEAD
+          Write-Host "All changed files:"
+          $changedFiles | ForEach-Object { Write-Host "  - $_" }
+          Write-Host ""
+          Write-Host "Spec files changed:"
+          $specFiles = $changedFiles | Where-Object { $_ -like "specs/**/*.md" -and $_ -notlike "**/checklists/**" }
+          if ($specFiles) {
+            $specFiles | ForEach-Object { Write-Host "  - $_" -ForegroundColor Yellow }
+          } else {
+            Write-Host "  (none)" -ForegroundColor Gray
+          }
+
+      # Execute sync script
+      - name: Sync Specs to Azure DevOps
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          Write-Host "=== Starting Sync Process ===" -ForegroundColor Cyan
+
+          # TODO: Replace with your Azure DevOps organization and project
+          & .\build\scripts\Sync-SpecsToAzureDevOps.ps1 `
+            -Organization "your-org" `
+            -Project "YourProject" `
+            -PAT "$env:AZURE_DEVOPS_PAT" `
+            -Verbose
+
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "Sync failed with exit code: $LASTEXITCODE" -ForegroundColor Red
+            exit $LASTEXITCODE
+          }
+
+          Write-Host "=== Sync Completed Successfully ===" -ForegroundColor Green
+        env:
+          AZURE_DEVOPS_PAT: ${{ secrets.AZURE_DEVOPS_PAT }}
+
+      # Upload logs on failure
+      - name: Upload sync logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sync-logs
+          path: |
+            *.log
+            **/*.log
+          retention-days: 7

@@ -1,0 +1,90 @@
+# Azure Pipeline: Sync Specs to Azure DevOps
+# Triggers when specs, plans, or tasks are modified in main branch
+
+trigger:
+  branches:
+    include:
+      - main
+      - master
+  # Temporarily disabled path filter for testing
+  # Uncomment after first successful run
+  # paths:
+  #   include:
+  #     - specs/**/*.md
+  #   exclude:
+  #     - specs/**/checklists/**
+
+# Run on Windows for PowerShell support
+pool:
+  vmImage: 'windows-latest'
+
+variables:
+  # TODO: Create a variable group in Azure DevOps with:
+  # - AZURE_DEVOPS_PAT (secret)
+  # Then update the group name below
+  - group: your-project-secrets
+  # TODO: Update with your Azure DevOps organization
+  - name: organization
+    value: 'your-org'
+  # TODO: Update with your Azure DevOps project name
+  - name: project
+    value: 'YourProject'
+
+steps:
+  # Checkout repository
+  - checkout: self
+    displayName: 'Checkout repository'
+    persistCredentials: false
+
+  # Verify environment and variables
+  - task: PowerShell@2
+    displayName: 'Verify pipeline environment'
+    inputs:
+      targetType: 'inline'
+      script: |
+        Write-Host "=== Pipeline Environment ===" -ForegroundColor Cyan
+        Write-Host "Organization: $(organization)"
+        Write-Host "Project: $(project)"
+        Write-Host "PAT configured: $([string]::IsNullOrEmpty('$(AZURE_DEVOPS_PAT)') -eq $false)"
+        Write-Host "Working Directory: $(System.DefaultWorkingDirectory)"
+        Write-Host ""
+        Write-Host "=== Repository Structure ===" -ForegroundColor Cyan
+        Get-ChildItem -Path "." -Directory | Select-Object Name
+        Write-Host ""
+        if (Test-Path "specs") {
+          Write-Host "Specs directory found:" -ForegroundColor Green
+          Get-ChildItem -Path "specs" -Directory | Select-Object Name
+        } else {
+          Write-Host "ERROR: specs directory not found!" -ForegroundColor Red
+        }
+
+  # Display changed files for debugging
+  - task: PowerShell@2
+    displayName: 'List changed spec files'
+    inputs:
+      targetType: 'inline'
+      script: |
+        Write-Host "Changed files in this commit:"
+        git diff --name-only HEAD~1 HEAD | Where-Object { $_ -like "specs/**/*.md" -and $_ -notlike "**/checklists/**" }
+
+  # Execute sync script
+  - task: PowerShell@2
+    displayName: 'Sync Specs to Azure DevOps'
+    inputs:
+      filePath: 'build/scripts/Sync-SpecsToAzureDevOps.ps1'
+      arguments: >
+        -Organization "$(organization)"
+        -Project "$(project)"
+        -PAT "$(AZURE_DEVOPS_PAT)"
+        -Verbose
+    env:
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+
+  # Publish sync results
+  - task: PublishBuildArtifacts@1
+    displayName: 'Publish sync logs'
+    condition: always()
+    inputs:
+      PathtoPublish: '$(Build.ArtifactStagingDirectory)'
+      ArtifactName: 'sync-logs'
+      publishLocation: 'Container'

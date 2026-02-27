@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(xxd:*)",
+      "Bash(git fetch:*)",
+      "Bash(git config:*)",
+      "Bash(powershell -ExecutionPolicy Bypass -File .specify/scripts/powershell/create-new-feature.ps1:*)",
+      "Bash(az:*)",
+      "Bash(curl:*)",
+      "Bash(powershell:*)",
+      "Bash(git add:*)"
+    ]
+  }
+}
